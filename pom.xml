@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot 4.1.x kéo theo Spring Framework 7.0.x, Jakarta EE 11 (Servlet 6.1),
+         Jackson 3 (package tools.jackson), Spring Data 2026.0, Spring HATEOAS 3.1 -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.1.2</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>spring-rest-demo</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>Spring REST (Spring MVC) Demo (Java 21)</name>
+    <description>Demo đầy đủ các tính năng xây dựng REST API với Spring MVC trên Spring Boot 4</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- springdoc 3.x là dòng hỗ trợ Spring Boot 4 (3.2.0 được build trên Boot 4.1.2).
+             springdoc 2.x chỉ dành cho Boot 3 => KHÔNG dùng được ở đây. -->
+        <springdoc.version>3.2.0</springdoc.version>
+    </properties>
+
+    <dependencies>
+        <!-- Boot 4: "spring-boot-starter-web" đổi tên thành "spring-boot-starter-webmvc".
+             Gồm Spring MVC + Tomcat nhúng + Jackson 3 (JSON). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- Bean Validation (Hibernate Validator): @Valid, @NotBlank, @Size, ... -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Spring Data JPA + Hibernate: Repository, Pageable, Sort, Specification -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <!-- HATEOAS: EntityModel, CollectionModel, linkTo(methodOn(...)), định dạng HAL -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-hateoas</artifactId>
+        </dependency>
+        <!-- Boot 4: RestClient.Builder, RestTemplateBuilder và HTTP Service Client
+             (@ImportHttpServices) nằm trong module/starter riêng. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+        <!-- Jackson 3 XML: groupId mới là "tools.jackson.dataformat" (Jackson 2 là
+             "com.fasterxml.jackson.dataformat"). Phiên bản do jackson-bom của Boot quản lý.
+             Có jar này trên classpath => Spring MVC tự đăng ký converter application/xml. -->
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-xml</artifactId>
+        </dependency>
+        <!-- OpenAPI 3 + Swagger UI (http://localhost:8082/swagger-ui.html) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
+        </dependency>
+        <!-- H2: database in-memory, không cần cài gì -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Boot 4: mỗi công nghệ có test starter riêng.
+             webmvc-test: @WebMvcTest, MockMvc, MockMvcTester, JUnit 5, AssertJ, Mockito -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- RestTestClient (mới trong Spring Framework 7) + auto-config cho @SpringBootTest -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-resttestclient</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- tiếng Việt hiển thị đúng trên console Windows -->
+                    <jvmArguments>-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8</jvmArguments>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- giữ tên tham số khi compile => @PathVariable/@RequestParam không cần ghi tên -->
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

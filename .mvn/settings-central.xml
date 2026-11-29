@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Settings riêng cho project demo: tải thư viện thẳng từ Maven Central
+     (không cần VPN / Artifactory nội bộ). Được nạp qua .mvn/maven.config -->
+<settings>
+  <mirrors>
+    <mirror>
+      <id>central-direct</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://repo1.maven.org/maven2</url>
+    </mirror>
+  </mirrors>
+</settings>

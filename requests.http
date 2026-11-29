@@ -1,0 +1,481 @@
+### =====================================================================
+### Spring REST demo – IntelliJ HTTP Client
+### Chạy app trước (Run config "REST - App (port 18082)" hoặc mvn spring-boot:run),
+### rồi bấm ▶ cạnh từng request. Các request cách nhau bằng dòng "###".
+### =====================================================================
+@host = http://localhost:18082
+
+### ---------------------------------------------------------------- 1. Basics (CRUD)
+# Danh sách sản phẩm
+GET {{host}}/api/products
+
+### Lọc theo danh mục (@RequestParam tuỳ chọn)
+GET {{host}}/api/products?category=BOOK
+
+### Một sản phẩm – {id:\d+} regex
+GET {{host}}/api/products/1
+
+### Regex không khớp ⇒ 404
+GET {{host}}/api/products/abc
+
+### Theo SKU (regex [A-Z]{3}-\d{4})
+GET {{host}}/api/products/sku/LAP-0002
+
+### Tạo mới ⇒ 201 + Location + ETag
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "LAP-0500",
+  "name": "Laptop tạo từ requests.http",
+  "description": "Demo POST",
+  "category": "LAPTOP",
+  "price": 799.50,
+  "stock": 4
+}
+
+> {% client.global.set("newId", response.body.id); %}
+
+### PUT thay thế toàn bộ (nhóm OnUpdate: không gửi sku)
+PUT {{host}}/api/products/{{newId}}
+Content-Type: application/json
+
+{
+  "name": "Laptop đã sửa",
+  "description": "Demo PUT",
+  "category": "LAPTOP",
+  "price": 749.00,
+  "stock": 10
+}
+
+### PUT có sku ⇒ 400 "Không được đổi SKU khi cập nhật"
+PUT {{host}}/api/products/{{newId}}
+Content-Type: application/json
+
+{ "sku": "LAP-0500", "name": "X", "category": "LAPTOP", "price": 1, "stock": 1 }
+
+### PATCH một phần (JSON Merge Patch)
+PATCH {{host}}/api/products/{{newId}}
+Content-Type: application/merge-patch+json
+
+{ "stock": 0 }
+
+### DELETE ⇒ 204 (gọi lại vẫn 204 – idempotent)
+DELETE {{host}}/api/products/{{newId}}
+
+### HEAD – chỉ header
+HEAD {{host}}/api/products/1
+
+### OPTIONS – header Allow
+OPTIONS {{host}}/api/products
+
+### @RequestParam đủ kiểu
+GET {{host}}/api/basics/params?name=An&tags=java&tags=spring&ids=1,2,3
+
+### @PathVariable nhiều biến + regex
+GET {{host}}/api/basics/paths/2026/11/report-sales.pdf
+
+### @RequestHeader
+GET {{host}}/api/basics/headers
+X-Client-Version: 2.3
+Accept-Language: en
+
+### Đặt cookie
+POST {{host}}/api/basics/cookies?theme=dark
+
+### Đọc cookie
+GET {{host}}/api/basics/cookies
+Cookie: theme=dark
+
+### @MatrixVariable
+GET {{host}}/api/basics/matrix/shirts;color=red,blue;size=M/reviews
+
+### @ModelAttribute với record
+GET {{host}}/api/basics/search?q=mac&category=LAPTOP&minPrice=100&tags=new&tags=sale
+
+### 202 Accepted + Location + Retry-After
+POST {{host}}/api/basics/reports
+
+### ---------------------------------------------------------------- 2. DTO, Jackson, content negotiation
+GET {{host}}/api/dto/products/1
+Accept: application/json
+
+### XML bằng header Accept
+GET {{host}}/api/dto/products/1
+Accept: application/xml
+
+### XML bằng query param ?format=xml
+GET {{host}}/api/dto/products/1?format=xml
+
+### produces không có text/csv ⇒ 406
+GET {{host}}/api/dto/products/1
+Accept: text/csv
+
+### @JsonView Summary
+GET {{host}}/api/dto/products/1/summary
+
+### @JsonView Detail
+GET {{host}}/api/dto/products/1/detail
+
+### @JsonView trên List
+GET {{host}}/api/dto/products
+
+### Annotation Jackson
+GET {{host}}/api/dto/jackson
+
+### consumes XML, produces JSON
+POST {{host}}/api/dto/echo
+Content-Type: application/xml
+Accept: application/json
+
+<ProductRequest><sku>LAP-0100</sku><name>XPS</name><category>LAPTOP</category><price>10</price><stock>1</stock></ProductRequest>
+
+### consumes không hỗ trợ ⇒ 415
+POST {{host}}/api/dto/echo
+Content-Type: text/plain
+
+abc
+
+### ---------------------------------------------------------------- 3. Validation
+# Lỗi field-level ⇒ 400 ProblemDetail
+POST {{host}}/api/products
+Content-Type: application/json
+
+{ "sku": "bad", "name": "", "price": 0 }
+
+### Nested validation (đơn hàng)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "khong-phai-email",
+  "shippingAddress": { "street": "1 Lê Lợi", "city": "", "zipCode": "12" },
+  "lines": [ { "sku": "LAP-0001", "quantity": 0 }, { "sku": "ZZZ-0001", "quantity": 1 } ]
+}
+
+### Ràng buộc chéo: trùng SKU
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "an@example.com",
+  "shippingAddress": { "street": "1 Lê Lợi", "city": "HCM", "zipCode": "700000" },
+  "lines": [ { "sku": "LAP-0001", "quantity": 1 }, { "sku": "LAP-0001", "quantity": 2 } ]
+}
+
+### Đơn hợp lệ ⇒ 201
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "an@example.com",
+  "shippingAddress": { "street": "1 Lê Lợi", "city": "HCM", "zipCode": "700000" },
+  "lines": [ { "sku": "LAP-0001", "quantity": 1 }, { "sku": "BOK-0002", "quantity": 2 } ],
+  "note": "Giao buổi sáng"
+}
+
+### Hết hàng ⇒ 409 (LAP-0003 stock = 0)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "an@example.com",
+  "shippingAddress": { "street": "1 Lê Lợi", "city": "HCM", "zipCode": "700000" },
+  "lines": [ { "sku": "LAP-0003", "quantity": 1 } ]
+}
+
+### SKU đúng định dạng nhưng không tồn tại ⇒ 422
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerEmail": "an@example.com",
+  "shippingAddress": { "street": "1 Lê Lợi", "city": "HCM", "zipCode": "700000" },
+  "lines": [ { "sku": "LAP-0999", "quantity": 1 } ]
+}
+
+### Method validation built-in (@PathVariable/@RequestParam/@RequestHeader)
+GET {{host}}/api/validation/items/0?limit=500
+X-Tenant: abc
+
+### Phần tử List trong @RequestParam
+GET {{host}}/api/validation/notify?emails=a@x.vn&emails=sai-email
+
+### List<@Valid> trong body
+POST {{host}}/api/validation/lines
+Content-Type: application/json
+
+[ { "sku": "LAP-0001", "quantity": 999 } ]
+
+### Method validation qua AOP ở service (@Validated) ⇒ ConstraintViolationException ⇒ 400
+GET {{host}}/api/validation/price?unitPrice=10&quantity=0&discount=80
+
+### Cách cũ: @Validated trên controller
+GET {{host}}/api/validation/legacy/0
+
+### ---------------------------------------------------------------- 4. Error handling
+GET {{host}}/api/errors/response-status
+
+###
+GET {{host}}/api/errors/error-response
+
+###
+GET {{host}}/api/errors/out-of-stock
+
+###
+GET {{host}}/api/errors/gone
+
+###
+GET {{host}}/api/errors/unexpected
+
+###
+GET {{host}}/api/errors/missing-param
+
+### 405 Method Not Allowed
+DELETE {{host}}/api/errors/unexpected
+
+### Route không tồn tại ⇒ 404 ProblemDetail
+GET {{host}}/api/khong-ton-tai
+
+### JSON hỏng ⇒ 400
+POST {{host}}/api/products
+Content-Type: application/json
+
+{ not json
+
+### ---------------------------------------------------------------- 5. Pagination, sorting, filtering
+GET {{host}}/api/catalog/products?category=LAPTOP&sort=price,desc&size=3&page=0
+
+###
+GET {{host}}/api/catalog/products?minPrice=40&maxPrice=60&inStock=true&sort=name
+
+###
+GET {{host}}/api/catalog/products?q=pro
+
+### Sort theo thuộc tính không tồn tại ⇒ 400
+GET {{host}}/api/catalog/products?sort=khongCo
+
+### minPrice > maxPrice ⇒ 400 (ràng buộc chéo)
+GET {{host}}/api/catalog/products?minPrice=100&maxPrice=1
+
+### PagedModel thủ công + @SortDefaults
+GET {{host}}/api/catalog/products/paged-model?size=4
+
+### Slice (không đếm tổng)
+GET {{host}}/api/catalog/products/slice?size=4&page=1
+
+### ---------------------------------------------------------------- 6. HATEOAS
+GET {{host}}/api/hateoas
+
+###
+GET {{host}}/api/hateoas/products/1
+
+### Hết hàng ⇒ không có link "order"
+GET {{host}}/api/hateoas/products/3
+
+###
+GET {{host}}/api/hateoas/products?page=1&size=3
+
+###
+GET {{host}}/api/hateoas/products/category/BOOK
+
+### ---------------------------------------------------------------- 7. API versioning
+# Mặc định 1.0 (kèm header Deprecation/Sunset/Link)
+GET {{host}}/api/versioning/products/1
+
+###
+GET {{host}}/api/versioning/products/1
+X-API-Version: 2.0
+
+###
+GET {{host}}/api/versioning/products/1?api-version=2.0
+
+###
+GET {{host}}/api/versioning/products/1
+Accept: application/json;v=2.0
+
+### Phiên bản trong path
+GET {{host}}/api/v1/products/1
+
+###
+GET {{host}}/api/v2/products/1
+
+### Không hỗ trợ ⇒ 400
+GET {{host}}/api/versioning/products/1
+X-API-Version: 9.0
+
+### ---------------------------------------------------------------- 8. HTTP caching
+GET {{host}}/api/cache/products/1
+
+> {% client.global.set("etag", response.headers.valueOf("ETag")); %}
+
+### If-None-Match ⇒ 304
+GET {{host}}/api/cache/products/1
+If-None-Match: {{etag}}
+
+### Kiểm tra thủ công bằng WebRequest.checkNotModified ⇒ 304
+GET {{host}}/api/cache/products/1/manual
+If-None-Match: {{etag}}
+
+### Cache-Control: no-store
+GET {{host}}/api/cache/no-store
+
+### ShallowEtagHeaderFilter
+GET {{host}}/api/cache/shallow/products
+
+### PUT có If-Match đúng ⇒ 200 + ETag mới (chạy lại lần 2 ⇒ 412 vì etag đã cũ)
+PUT {{host}}/api/cache/products/1
+Content-Type: application/json
+If-Match: {{etag}}
+
+{ "name": "MacBook Pro 14 (2026)", "category": "LAPTOP", "price": 1999, "stock": 12 }
+
+### Thiếu If-Match ⇒ 428
+PUT {{host}}/api/cache/products/1
+Content-Type: application/json
+
+{ "name": "MacBook Pro 14", "category": "LAPTOP", "price": 1999, "stock": 12 }
+
+### ---------------------------------------------------------------- 9. CORS
+# Preflight hợp lệ
+OPTIONS {{host}}/api/products
+Origin: http://localhost:3000
+Access-Control-Request-Method: POST
+
+### Origin lạ ⇒ 403
+OPTIONS {{host}}/api/products
+Origin: http://evil.example
+Access-Control-Request-Method: POST
+
+### @CrossOrigin cho partner
+GET {{host}}/api/cors/partner
+Origin: https://partner.example.com
+
+### ---------------------------------------------------------------- 10. Cross-cutting
+GET {{host}}/api/crosscutting/me
+X-User-Id: an.nguyen
+X-User-Roles: ADMIN,SALES
+
+### Thiếu header ⇒ 401
+GET {{host}}/api/crosscutting/me
+
+### required = false ⇒ anonymous
+GET {{host}}/api/crosscutting/whoami
+
+### Filter đặt request id
+GET {{host}}/api/crosscutting/request-id
+X-Request-Id: abc-123
+
+### Converter String ⇒ Category (alias)
+GET {{host}}/api/crosscutting/categories/sach/products
+
+### Formatter DateRange
+GET {{host}}/api/crosscutting/orders?period=2026-01-01..2026-06-30
+
+### CSV converter qua Accept
+GET {{host}}/api/products
+Accept: text/csv
+
+### CSV tải về
+GET {{host}}/api/crosscutting/products/export
+
+### ---------------------------------------------------------------- 11. Files
+POST {{host}}/api/files
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="pom.xml"
+Content-Type: application/xml
+
+< ./pom.xml
+--WebAppBoundary--
+
+### Nhiều file
+POST {{host}}/api/files/batch
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="files"; filename="pom.xml"
+
+< ./pom.xml
+--WebAppBoundary
+Content-Disposition: form-data; name="files"; filename="README.md"
+
+< ./README.md
+--WebAppBoundary--
+
+### File + metadata JSON (@RequestPart)
+POST {{host}}/api/files/with-metadata
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="pom.xml"
+
+< ./pom.xml
+--WebAppBoundary
+Content-Disposition: form-data; name="meta"
+Content-Type: application/json
+
+{ "description": "File cấu hình Maven", "tags": ["maven", "build"] }
+--WebAppBoundary--
+
+###
+GET {{host}}/api/files
+
+### Download (attachment)
+GET {{host}}/api/files/pom.xml
+
+### Hiển thị inline
+GET {{host}}/api/files/pom.xml?inline=true
+
+###
+DELETE {{host}}/api/files/pom.xml
+
+### ---------------------------------------------------------------- 12. Async & streaming
+GET {{host}}/api/async/callable
+
+###
+GET {{host}}/api/async/deferred
+
+### Timeout ⇒ 503
+GET {{host}}/api/async/deferred?timeoutMs=300
+
+###
+GET {{host}}/api/async/compare?a=1&b=2
+
+###
+GET {{host}}/api/async/sse?count=5
+Accept: text/event-stream
+
+###
+GET {{host}}/api/async/ndjson
+
+###
+GET {{host}}/api/async/stream
+
+### ---------------------------------------------------------------- 13. HTTP clients
+GET {{host}}/api/client/rest-client/products/1
+
+### onStatus ⇒ exception riêng ⇒ @ExceptionHandler cục bộ ⇒ 404
+GET {{host}}/api/client/rest-client/products/9999
+
+### exchange(): tự đọc ProblemDetail
+GET {{host}}/api/client/rest-client/exchange/9999
+
+###
+POST {{host}}/api/client/rest-client/round-trip
+
+###
+GET {{host}}/api/client/http-interface/products/1
+
+###
+GET {{host}}/api/client/http-interface/round-trip
+
+###
+GET {{host}}/api/client/rest-template/products/1
+
+### ---------------------------------------------------------------- 14. OpenAPI
+GET {{host}}/v3/api-docs
+
+### Mở trong trình duyệt: http://localhost:18082/swagger-ui.html
+GET {{host}}/swagger-ui.html
